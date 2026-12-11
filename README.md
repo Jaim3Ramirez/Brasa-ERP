@@ -27,9 +27,9 @@ npm run dev
 
 ## Deployment
 
-From `frontend/`, `npm run build` creates the static SPA in `frontend/dist/`. See
-[docs/deployment-amplify.md](docs/deployment-amplify.md) for S3/CloudFront or
-Amplify deployment and PostgreSQL API configuration.
+The recommended deployment uses Amplify for the frontend, Render for FastAPI,
+and Neon for PostgreSQL. See [docs/deployment-amplify.md](docs/deployment-amplify.md)
+for setup instructions and the Render Blueprint.
 
 ## Backend
 
