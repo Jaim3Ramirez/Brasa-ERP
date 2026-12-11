@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const API_BASE_URL = (import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000").replace(/\/+$/u, "");
+export const API_BASE_URL = (import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000").replace(/\/+$/u, "");
 const ACCESS_TOKEN_KEY = "brasa_access_token";
 const API_TIMEOUT_MS = 15_000;
 
@@ -47,6 +47,7 @@ export const productSchema = z.object({
     stock: z.number(),
     min_stock: z.number(),
     image_index: z.number(),
+    image_url: z.string().nullable(),
     is_active: z.boolean(),
     created_at: z.string(),
     updated_at: z.string(),
@@ -90,6 +91,7 @@ export const clientSchema = z.object({
 });
 export const clientsSchema = z.array(clientSchema);
 
+/** @returns {string | null} Access token stored by the browser. */
 export function getAccessToken() {
     if (typeof window === "undefined") {
         return null;
@@ -109,9 +111,23 @@ export function clearAccessToken() {
     }
 }
 
+/**
+ * @param {string} responseText - Raw JSON response.
+ * @returns {unknown} Parsed untrusted JSON data.
+ */
+function parseJson(responseText) {
+    return JSON.parse(responseText);
+}
+
+/**
+ * @template {z.ZodType} T
+ * @param {string} responseText - Raw JSON response.
+ * @param {T} schema - Schema used to validate the response.
+ * @returns {z.infer<T>} Validated response data.
+ */
 function parseResponse(responseText, schema) {
     try {
-        return schema.parse(JSON.parse(responseText));
+        return schema.parse(parseJson(responseText));
     } catch (error) {
         if (error instanceof SyntaxError) {
             throw new TypeError("El backend devolvió una respuesta inválida.", { cause: error });
@@ -120,22 +136,30 @@ function parseResponse(responseText, schema) {
     }
 }
 
+/**
+ * @template {z.ZodType} T
+ * @param {string} path - API endpoint path.
+ * @param {T} schema - Schema used to validate the response.
+ * @param {RequestInit & { multipart?: boolean }} [options] - Fetch request options.
+ * @returns {Promise<z.infer<T>>} Validated response data.
+ */
 export async function apiRequest(path, schema, options = {}) {
-    const headers = new Headers(options.headers);
+    const { multipart = false, ...requestOptions } = options;
+    const headers = new Headers(requestOptions.headers);
     const token = getAccessToken();
     const timeoutSignal = AbortSignal.timeout(API_TIMEOUT_MS);
-    const signal = options.signal === undefined
+    const signal = requestOptions.signal === undefined
         ? timeoutSignal
-        : AbortSignal.any([options.signal, timeoutSignal]);
+        : AbortSignal.any([requestOptions.signal, timeoutSignal]);
     if (token !== null) {
         headers.set("Authorization", `Bearer ${token}`);
     }
-    if (options.body !== undefined) {
+    if (requestOptions.body !== undefined && !multipart) {
         headers.set("Content-Type", "application/json");
     }
 
     try {
-        const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers, signal });
+        const response = await fetch(`${API_BASE_URL}${path}`, { ...requestOptions, headers, signal });
         const responseText = await response.text();
         if (response.status === 401 && token !== null) {
             clearAccessToken();
@@ -152,11 +176,26 @@ export async function apiRequest(path, schema, options = {}) {
         }
         return responseText.length === 0 ? schema.parse(null) : parseResponse(responseText, schema);
     } catch (error) {
-        if (timeoutSignal.aborted && options.signal?.aborted !== true) {
+        if (timeoutSignal.aborted && requestOptions.signal?.aborted !== true) {
             throw new Error("La API tardó demasiado. Comprueba que el backend y PostgreSQL estén activos.", { cause: error });
         }
         throw error;
     }
+}
+
+/**
+ * @param {number} productId - Product that receives the image.
+ * @param {File} file - Image file selected by the user.
+ * @returns {Promise<z.infer<typeof productSchema>>} Updated product data.
+ */
+export function uploadProductImage(productId, file) {
+    const formData = new FormData();
+    formData.append("file", file);
+    return apiRequest(`/api/products/${productId}/image`, productSchema, {
+        method: "PUT",
+        body: formData,
+        multipart: true,
+    });
 }
 
 export async function authenticate(path, credentials) {

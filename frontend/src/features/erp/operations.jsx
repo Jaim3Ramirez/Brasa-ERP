@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Plus, Search, Minus, Trash2, ArrowRight, ChefHat, Clock3, Users, CreditCard, Banknote, Download, Check, Armchair, Pencil, Package, } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, } from "@/components/ui/dialog";
 import { products as demoProducts, orderTotal, money } from "./data";
-import { productImages } from "./images";
+import { ProductImage } from "./product-image";
 import { useERP } from "./store";
 import { Status } from "./dashboard";
 import { DatabaseAccessNotice } from "./database-access";
@@ -15,7 +15,26 @@ import {
     clientsSchema,
     noContentSchema,
     productSchema,
+    uploadProductImage,
 } from "./api";
+
+const MAX_PRODUCT_IMAGE_BYTES = 5 * 1024 * 1024;
+const PRODUCT_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+/**
+ * @typedef {{ file: File, previewUrl: string }} SelectedProductImage
+ * @typedef {{ id: number, name: string, category: string, price: number, stock: number, min_stock: number, image_index: number, image_url: string | null }} StoredProduct
+ */
+
+/** @returns {StoredProduct | null} Empty product state for React's lazy initializer. */
+function emptyEditingProduct() {
+    return null;
+}
+
+/** @returns {SelectedProductImage | null} Empty image state for React's lazy initializer. */
+function emptySelectedProductImage() {
+    return null;
+}
+
 export function Heading({ title, subtitle, action, }) {
     return (<div className="flex justify-between items-start gap-4 mb-7">
       <div>
@@ -119,7 +138,7 @@ export function POS() {
             .map((product) => (<Button key={product.id} variant="outline" className="menu-product" onClick={() => {
                 add(product.id);
             }} aria-label={`Agregar ${product.name}`}>
-                  <img className="menu-photo" src={productImages[product.image_index ?? product.image]} alt={product.name}/>
+                  <ProductImage className="menu-photo" product={product}/>
                   <div className="p-4">
                     <p className="text-xs font-semibold whitespace-normal">{product.name}</p>
                     <div className="flex justify-between mt-3">
@@ -568,7 +587,8 @@ export function Inventory() {
     const [search, setSearch] = useState("");
     const [saving, setSaving] = useState(false);
     const [editorOpen, setEditorOpen] = useState(false);
-    const [editingProduct, setEditingProduct] = useState(null);
+    const [editingProduct, setEditingProduct] = useState(emptyEditingProduct);
+    const [selectedImage, setSelectedImage] = useState(emptySelectedProductImage);
     const [productForm, setProductForm] = useState({
         name: "",
         category: "",
@@ -590,8 +610,16 @@ export function Inventory() {
         ? productsError.message
         : productsError === null ? "" : "No se pudo cargar el inventario.";
 
+    useEffect(() => () => {
+        if (selectedImage !== null) {
+            URL.revokeObjectURL(selectedImage.previewUrl);
+        }
+    }, [selectedImage]);
+
+    /** @param {StoredProduct | null} [product] - Existing product to edit. */
     function openProductEditor(product = null) {
         setEditingProduct(product);
+        setSelectedImage(null);
         setProductForm(product === null
             ? { name: "", category: "", price: "", stock: "0", min_stock: "10", image_index: "0" }
             : {
@@ -605,6 +633,28 @@ export function Inventory() {
         setEditorOpen(true);
     }
 
+    /** @param {import("react").ChangeEvent<HTMLInputElement>} event - Change event from the image field. */
+    function selectProductImage(event) {
+        const file = event.currentTarget.files?.[0];
+        event.currentTarget.value = "";
+        if (file === undefined) {
+            return;
+        }
+        if (!PRODUCT_IMAGE_TYPES.has(file.type)) {
+            toast.error("Selecciona una imagen JPG, PNG o WebP.");
+            return;
+        }
+        if (file.size > MAX_PRODUCT_IMAGE_BYTES) {
+            toast.error("La imagen no puede superar los 5 MB.");
+            return;
+        }
+        setSelectedImage({
+            file,
+            previewUrl: URL.createObjectURL(file),
+        });
+    }
+
+    /** @param {import("react").SyntheticEvent<HTMLFormElement>} event - Product editor submit event. */
     async function saveProduct(event) {
         event.preventDefault();
         setSaving(true);
@@ -616,23 +666,38 @@ export function Inventory() {
             image_index: Number(productForm.image_index),
         };
         try {
+            let savedProduct;
             if (editingProduct === null) {
-                await apiRequest("/api/products", productSchema, {
+                savedProduct = await apiRequest("/api/products", productSchema, {
                     method: "POST",
                     body: JSON.stringify({ ...payload, stock: Number(productForm.stock) }),
                 });
-                refreshProducts();
-                toast.success("Producto registrado.");
             }
             else {
-                await apiRequest(`/api/products/${editingProduct.id}`, productSchema, {
+                savedProduct = await apiRequest(`/api/products/${editingProduct.id}`, productSchema, {
                     method: "PATCH",
                     body: JSON.stringify(payload),
                 });
-                refreshProducts();
-                toast.success("Producto actualizado.");
             }
+            if (selectedImage !== null) {
+                try {
+                    await uploadProductImage(savedProduct.id, selectedImage.file);
+                }
+                catch (error) {
+                    refreshProducts();
+                    setEditorOpen(false);
+                    setSelectedImage(null);
+                    const message = error instanceof Error
+                        ? error.message
+                        : "No se pudo cargar la imagen.";
+                    toast.error(`Producto guardado, pero falló la imagen: ${message}`);
+                    return;
+                }
+            }
+            refreshProducts();
             setEditorOpen(false);
+            setSelectedImage(null);
+            toast.success(editingProduct === null ? "Producto registrado." : "Producto actualizado.");
         }
         catch (error) {
             toast.error(error instanceof Error ? error.message : "No se pudo guardar el producto.");
@@ -672,6 +737,14 @@ export function Inventory() {
     async function deactivateProduct(product) {
         if (!window.confirm(`¿Desactivar "${product.name}"?`)) {
             return;
+        }
+
+        /** @param {boolean} open - Whether the product editor should remain open. */
+        function setProductEditorOpen(open) {
+            setEditorOpen(open);
+            if (!open) {
+                setSelectedImage(null);
+            }
         }
         try {
             await apiRequest(`/api/products/${product.id}`, noContentSchema, { method: "DELETE" });
@@ -719,7 +792,7 @@ export function Inventory() {
               </td></tr>) : null}
             {!loading && loadError === "" ? visibleProducts.map((product) => (<tr key={product.id}>
                   <td className="flex items-center gap-3">
-                    <img className="product-photo" src={productImages[product.image_index]} alt={product.name}/>
+                    <ProductImage className="product-photo" product={product}/>
                     {product.name}
                   </td>
                   <td>{product.category}</td>
@@ -753,7 +826,7 @@ export function Inventory() {
           </tbody>
         </table>
       </div>
-      <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
+      <Dialog open={editorOpen} onOpenChange={setProductEditorOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{editingProduct === null ? "Nuevo producto" : "Editar producto"}</DialogTitle>
@@ -789,6 +862,27 @@ export function Inventory() {
                 </label>)}
             </div>
             <label className="block text-xs font-semibold">Imagen
+              <div className="flex items-center gap-3 mt-2">
+                {selectedImage === null ? (
+                    <ProductImage
+                        className="product-photo"
+                        product={{
+                            ...editingProduct,
+                            image_index: Number(productForm.image_index),
+                        }}
+                    />
+                ) : (
+                    <img className="product-photo" src={selectedImage.previewUrl} alt="Vista previa de la imagen seleccionada"/>
+                )}
+                <input
+                    className="form-input"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    aria-label="Subir imagen del producto"
+                    onChange={selectProductImage}
+                />
+              </div>
+              <span className="block mt-1 text-muted-foreground">JPG, PNG o WebP; máximo 5 MB. Si subes una foto, reemplaza la imagen de ejemplo.</span>
               <select className="form-input mt-2" value={productForm.image_index} onChange={(event) => {
                 setProductForm((previous) => ({ ...previous, image_index: event.target.value }));
             }}>
@@ -884,7 +978,7 @@ export function DigitalMenu() {
         {products
             .filter((product) => category === "Todos" || product.category === category)
             .map((product) => (<article className="panel overflow-hidden" key={product.id}>
-              <img className="menu-photo" src={productImages[product.image_index]} alt={product.name}/>
+              <ProductImage className="menu-photo" product={product}/>
               <div className="p-4">
                 <p className="text-[10px] text-muted-foreground mb-2">{product.category}</p>
                 <h2 className="font-semibold">{product.name}</h2>

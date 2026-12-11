@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { dashboardSummarySchema, productsSchema } from "./api";
 import { DatabaseAccessNotice } from "./database-access";
 import { money, orderTotal } from "./data";
-import { productImages } from "./images";
+import { ProductImage } from "./product-image";
 import { useERP } from "./store";
 
 export function Status({ status }) {
@@ -341,10 +341,12 @@ export function Dashboard() {
                             const product = productData.find((entry) => entry.id === item.product_id);
                             return (
                                 <div key={item.product_id} className="flex gap-3 items-center py-2.5">
-                                    <img
+                                    <ProductImage
                                         className="product-photo"
-                                        src={productImages[product?.image_index ?? 0]}
-                                        alt={item.name}
+                                        product={{
+                                            ...product,
+                                            name: item.name,
+                                        }}
                                     />
                                     <div className="min-w-0 flex-1">
                                         <p className="text-[11px] font-semibold truncate">{item.name}</p>

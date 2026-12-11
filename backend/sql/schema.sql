@@ -78,10 +78,17 @@ CREATE TABLE public.products (
     stock integer NOT NULL DEFAULT 0 CHECK (stock >= 0),
     min_stock integer NOT NULL DEFAULT 10 CHECK (min_stock >= 0),
     image_index smallint NOT NULL DEFAULT 0 CHECK (image_index BETWEEN 0 AND 3),
+    image_data bytea,
+    image_content_type varchar(32),
     is_active boolean NOT NULL DEFAULT true,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT products_id_owner_unique UNIQUE (id, owner_id)
+    CONSTRAINT products_id_owner_unique UNIQUE (id, owner_id),
+    CONSTRAINT products_image_data_valid CHECK (
+        (image_data IS NULL AND image_content_type IS NULL) OR
+        (image_data IS NOT NULL AND image_content_type IS NOT NULL AND
+         image_content_type IN ('image/jpeg', 'image/png', 'image/webp'))
+    )
 );
 CREATE INDEX products_owner_active_name_idx
     ON public.products (owner_id, is_active, lower(name));

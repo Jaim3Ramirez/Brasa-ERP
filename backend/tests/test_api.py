@@ -104,6 +104,64 @@ def test_inventory_create_search_update_and_archive(client: TestClient) -> None:
     assert archived[0]["is_active"] is False
 
 
+def test_product_images_upload_and_are_visible_only_to_the_owner(
+    client: TestClient,
+) -> None:
+    product = create_product(client)
+    image = b"\x89PNG\r\n\x1a\nsample-image-data"
+
+    preflight = client.options(
+        f"/api/products/{product['id']}/image",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+    assert preflight.status_code == 200
+    assert "PUT" in preflight.headers["access-control-allow-methods"]
+
+    upload = client.put(
+        f"/api/products/{product['id']}/image",
+        files={"file": ("limonada.png", image, "image/png")},
+    )
+    assert upload.status_code == 200
+    assert upload.json()["image_url"] == f"/api/products/{product['id']}/image"
+
+    downloaded = client.get(f"/api/products/{product['id']}/image")
+    assert downloaded.status_code == 200
+    assert downloaded.content == image
+    assert downloaded.headers["content-type"] == "image/png"
+
+    app.dependency_overrides[get_current_user] = lambda: UUID(
+        "aa58ef0c-12b9-4bf8-a730-b4cbb2167cbe"
+    )
+    assert client.get(f"/api/products/{product['id']}/image").status_code == 404
+
+
+def test_product_image_upload_rejects_invalid_and_oversized_files(
+    client: TestClient,
+) -> None:
+    product = create_product(client)
+    invalid_image = client.put(
+        f"/api/products/{product['id']}/image",
+        files={"file": ("not-an-image.png", b"not an image", "image/png")},
+    )
+    assert invalid_image.status_code == 415
+
+    oversized_image = client.put(
+        f"/api/products/{product['id']}/image",
+        files={
+            "file": (
+                "too-large.png",
+                b"\x89PNG\r\n\x1a\n" + b"x" * (5 * 1024 * 1024),
+                "image/png",
+            )
+        },
+    )
+    assert oversized_image.status_code == 413
+
+
 def test_inventory_adjustments_are_audited_and_cannot_go_negative(
     client: TestClient,
 ) -> None:

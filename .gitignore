@@ -7,6 +7,12 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
 node_modules
 dist
 dist-ssr
@@ -17,9 +23,13 @@ dist-ssr
 .nitro
 *.local
 backend/.env
-backend/.venv/
+.venv/
+venv/
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Wrangler / Cloudflare
 .wrangler/
@@ -35,3 +45,5 @@ __pycache__/
 *.njsproj
 *.sln
 *.sw?
+Thumbs.db
+Desktop.ini

@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Integer,
     JSON,
+    LargeBinary,
     Numeric,
     SmallInteger,
     String,
@@ -18,7 +19,7 @@ from sqlalchemy import (
     Uuid,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, deferred, mapped_column
 
 from .database import Base
 
@@ -143,6 +144,12 @@ class Product(Base):
         CheckConstraint("stock >= 0", name="products_stock_nonnegative"),
         CheckConstraint("min_stock >= 0", name="products_min_stock_nonnegative"),
         CheckConstraint("image_index BETWEEN 0 AND 3", name="products_image_index_valid"),
+        CheckConstraint(
+            "(image_data IS NULL AND image_content_type IS NULL) OR "
+            "(image_data IS NOT NULL AND image_content_type IS NOT NULL AND image_content_type IN "
+            "('image/jpeg', 'image/png', 'image/webp'))",
+            name="products_image_data_valid",
+        ),
         UniqueConstraint("id", "owner_id", name="products_id_owner_unique"),
     )
 
@@ -156,6 +163,8 @@ class Product(Base):
     stock: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     min_stock: Mapped[int] = mapped_column(Integer, nullable=False, default=10, server_default="10")
     image_index: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0, server_default="0")
+    image_data: Mapped[bytes | None] = deferred(mapped_column(LargeBinary, nullable=True))
+    image_content_type: Mapped[str | None] = mapped_column(String(32))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -163,6 +172,12 @@ class Product(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
+
+    @property
+    def image_url(self) -> str | None:
+        if self.image_content_type is None:
+            return None
+        return f"/api/products/{self.id}/image"
 
 
 class StockMovement(Base):

@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -10,6 +10,17 @@ from ...models import Product, StockMovement
 from ...schemas import ProductCreate, ProductOut, ProductUpdate, StockAdjustment, StockMovementOut
 
 router = APIRouter()
+MAX_PRODUCT_IMAGE_BYTES = 5 * 1024 * 1024
+
+
+def detect_product_image_type(content: bytes) -> str | None:
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if content.startswith(b"RIFF") and content[8:12] == b"WEBP":
+        return "image/webp"
+    return None
 
 def find_product(
     db: Session,
@@ -46,6 +57,59 @@ def list_products(
             Product.name.ilike(search) | Product.category.ilike(search)
         )
     return list(db.scalars(statement.order_by(func.lower(Product.name))).all())
+
+@router.put("/api/products/{product_id}/image", response_model=ProductOut)
+async def upload_product_image(
+    product_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    owner_id: UUID = Depends(get_current_user),
+) -> Product:
+    product = find_product(db, product_id, owner_id)
+    content = await file.read(MAX_PRODUCT_IMAGE_BYTES + 1)
+    if not content:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El archivo de imagen está vacío.",
+        )
+    if len(content) > MAX_PRODUCT_IMAGE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="La imagen no puede superar los 5 MB.",
+        )
+    content_type = detect_product_image_type(content)
+    if content_type is None:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Usa una imagen JPG, PNG o WebP válida.",
+        )
+
+    product.image_data = content
+    product.image_content_type = content_type
+    db.commit()
+    db.refresh(product)
+    return product
+
+@router.get("/api/products/{product_id}/image")
+def get_product_image(
+    product_id: int,
+    db: Session = Depends(get_db),
+    owner_id: UUID = Depends(get_current_user),
+) -> Response:
+    product = find_product(db, product_id, owner_id)
+    if product.image_data is None or product.image_content_type is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="El producto no tiene una imagen cargada.",
+        )
+    return Response(
+        content=product.image_data,
+        media_type=product.image_content_type,
+        headers={
+            "Cache-Control": "private, max-age=300",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 @router.post(
     "/api/products",

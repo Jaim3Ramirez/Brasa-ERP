@@ -33,6 +33,14 @@ También puedes ejecutar `create_database.sql` desde pgAdmin conectado a
 `postgres`, y después `schema.sql` conectado a `brasa_erp`. Ejecuta los scripts
 una sola vez sobre una base vacía.
 
+## Actualizar una base existente para imágenes
+
+Las imágenes de productos se guardan en PostgreSQL. Si `brasa_erp` ya existe,
+conéctate a esa base en pgAdmin, abre Query Tool y ejecuta
+`backend/sql/upgrade_product_images.sql` una vez antes de reiniciar la API.
+El script agrega las columnas de imagen sin borrar los productos actuales.
+Para bases nuevas, `schema.sql` ya incluye esas columnas.
+
 ## Configurar y ejecutar la API
 
 Desde `backend`, crea el entorno, instala los paquetes y prepara el archivo
@@ -79,7 +87,8 @@ usa HTTPS y configura el backend y PostgreSQL en un servidor privado.
 - Comandas: `GET/POST /api/orders`, `POST /api/orders/{id}/advance`,
   `POST /api/orders/{id}/payment` y `POST /api/orders/{id}/cancel`.
 - Inventario: `GET/POST/PATCH/DELETE /api/products` y ajustes auditables en
-  `/api/products/{id}/stock-movements`.
+  `/api/products/{id}/stock-movements`; `PUT/GET /api/products/{id}/image`
+  carga y sirve fotos JPG, PNG o WebP de hasta 5 MB.
 - Clientes: `GET/POST/PATCH/DELETE /api/clients`.
 - `GET /health` comprueba la conexión a PostgreSQL.
 
