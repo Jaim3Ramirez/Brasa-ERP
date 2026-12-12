@@ -159,7 +159,12 @@ export async function apiRequest(path, schema, options = {}) {
     }
 
     try {
-        const response = await fetch(`${API_BASE_URL}${path}`, { ...requestOptions, headers, signal });
+        const response = await fetch(`${API_BASE_URL}${path}`, {
+            ...requestOptions,
+            headers,
+            signal,
+            cache: "no-store",
+        });
         const responseText = await response.text();
         if (response.status === 401 && token !== null) {
             clearAccessToken();
