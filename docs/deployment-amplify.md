@@ -36,8 +36,10 @@ una sola vez.
 
 1. En AWS Amplify, crea la aplicación desde GitHub y selecciona el repositorio
    y la rama correctos.
-2. Configura la raíz del monorepo como `frontend`. El archivo
-   [`amplify.yml`](../amplify.yml) ya configura el build y publica `dist/`.
+2. Configura la raíz de la aplicación como `frontend`. La configuración de
+   Amplify actual está en [`frontend/amplify.jsonc`](../frontend/amplify.jsonc):
+   establece los comandos de build, publica `dist/` y activa el fallback SPA
+   para que se puedan recargar rutas como `/inventario`.
    Si editas los campos manualmente en la consola, usa:
 
    | Campo | Valor |
