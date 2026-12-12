@@ -1,6 +1,6 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useState } from "react";
-import { Flame, LayoutDashboard, Armchair, ReceiptText, ChefHat, Wine, Wallet, Package, Utensils, Users, ChartNoAxesCombined, Settings, ChevronDown, Bell, Menu, HelpCircle, ChevronRight, Building2, } from "lucide-react";
+import { Flame, LayoutDashboard, Armchair, ReceiptText, ChefHat, Wine, Wallet, Package, Utensils, Users, ChartNoAxesCombined, Settings, ChevronDown, Bell, Menu, HelpCircle, ChevronRight, Building2, LogOut, } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useERP } from "./store";
 const groups = [
@@ -27,7 +27,7 @@ const groups = [
     },
 ];
 export function Shell({ children }) {
-    const { user, dashboard, dashboardLoading } = useERP();
+    const { user, dashboard, dashboardLoading, signOut } = useERP();
     const [open, setOpen] = useState(false);
     const [branch, setBranch] = useState("Sucursal Centro");
     const [notifications, setNotifications] = useState(false);
@@ -79,6 +79,19 @@ export function Shell({ children }) {
             </span>
             <ChevronDown size={14} className="ml-auto text-muted-foreground"/>
           </Link>
+          {user !== null ? (
+            <Link
+              to="/auth"
+              className="mt-3 flex items-center gap-3 text-muted-foreground text-xs"
+              onClick={() => {
+                signOut();
+                setOpen(false);
+              }}
+            >
+              <LogOut size={18}/>
+              Cerrar sesión
+            </Link>
+          ) : null}
         </div>
       </aside>
       <div className="app-main">
