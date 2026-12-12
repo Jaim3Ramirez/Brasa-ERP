@@ -1,8 +1,9 @@
 # Backend de Brasa ERP
 
-La aplicación usa PostgreSQL propio para cuentas, autenticación, comandas,
-pagos, productos, movimientos de inventario y clientes. FastAPI es la única
-puerta de acceso a la base; el navegador nunca recibe `DATABASE_URL`.
+La aplicación usa PostgreSQL para cuentas, autenticación, comandas, pagos,
+productos, movimientos de inventario y clientes. En producción, PostgreSQL se
+aloja en Neon y FastAPI se despliega en Railway. FastAPI es la única puerta de
+acceso a la base; el navegador nunca recibe `DATABASE_URL`.
 Las contraseñas se guardan con scrypt y las sesiones usan JWT firmados por el
 backend.
 
@@ -20,9 +21,9 @@ backend.
 
 ## Crear la base de datos
 
-Con PostgreSQL instalado y el servicio iniciado, ejecuta desde la raíz del
-repositorio. El primer comando se conecta a la base del sistema `postgres`; el
-segundo crea las tablas en `brasa_erp`:
+Para desarrollo local, con PostgreSQL instalado y el servicio iniciado,
+ejecuta desde la raíz del repositorio. El primer comando se conecta a la base
+del sistema `postgres`; el segundo crea las tablas en `brasa_erp`:
 
 ```powershell
 psql -U postgres -d postgres -f backend/sql/create_database.sql
@@ -32,6 +33,20 @@ psql -U postgres -d brasa_erp -f backend/sql/schema.sql
 También puedes ejecutar `create_database.sql` desde pgAdmin conectado a
 `postgres`, y después `schema.sql` conectado a `brasa_erp`. Ejecuta los scripts
 una sola vez sobre una base vacía.
+
+## Configurar PostgreSQL en Neon
+
+1. Crea un proyecto PostgreSQL en Neon y copia la cadena de conexión. Conserva
+   los parámetros SSL que proporciona Neon, normalmente `sslmode=require`.
+2. Para una base vacía, abre el SQL Editor de Neon y ejecuta
+   [`sql/schema.sql`](sql/schema.sql) una sola vez. Neon crea la base de datos
+   por ti; no ejecutes `sql/create_database.sql`.
+3. Configura la cadena de conexión como `DATABASE_URL` en Railway. No la pongas
+   en Amplify, en código del frontend ni en Git.
+
+El esquema solo crea estructura. No migra automáticamente usuarios, productos
+ni otros registros desde PostgreSQL local. Exporta e importa esos datos por
+separado si quieres conservarlos.
 
 ## Actualizar una base existente para imágenes
 
@@ -79,6 +94,27 @@ configura `DATABASE_URL`, `JWT_SECRET_KEY`, `FRONTEND_ORIGINS` y
 `FRONTEND_BASE_URL` en Railway. La guía de despliegue con Amplify, Railway y
 Neon está en
 [`docs/deployment-amplify.md`](../docs/deployment-amplify.md).
+
+## Desplegar la API en Railway
+
+Conecta el repositorio de GitHub a un servicio Railway y configura:
+
+- **Root Directory:** `/backend`
+- **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}`
+- **Healthcheck Path:** `/health`
+- **Python:** define `RAILPACK_PYTHON_VERSION=3.12`
+
+Configura en Railway las variables `DATABASE_URL`, `JWT_SECRET_KEY`,
+`FRONTEND_ORIGINS` y `FRONTEND_BASE_URL`. El origen debe coincidir exactamente
+con el dominio público de Amplify, incluyendo `https://` y sin ruta ni barra
+final. Agrega SMTP solo si vas a habilitar recuperación de contraseña por
+correo. La guía
+[`docs/deployment-amplify.md`](../docs/deployment-amplify.md) explica también
+cómo conectar Amplify y verificar el servicio.
+
+No se incluyen credenciales de prueba en este README. Crea una cuenta desde la
+pantalla de acceso para validar el despliegue y almacena sus credenciales en un
+lugar privado. No reutilices una contraseña expuesta en un repositorio o chat.
 
 ## Flujos disponibles
 
