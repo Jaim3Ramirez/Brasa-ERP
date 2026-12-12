@@ -734,17 +734,17 @@ export function Inventory() {
         }
     }
 
+    /** @param {boolean} open - Whether the product editor should remain open. */
+    function setProductEditorOpen(open) {
+        setEditorOpen(open);
+        if (!open) {
+            setSelectedImage(null);
+        }
+    }
+
     async function deactivateProduct(product) {
         if (!window.confirm(`¿Desactivar "${product.name}"?`)) {
             return;
-        }
-
-        /** @param {boolean} open - Whether the product editor should remain open. */
-        function setProductEditorOpen(open) {
-            setEditorOpen(open);
-            if (!open) {
-                setSelectedImage(null);
-            }
         }
         try {
             await apiRequest(`/api/products/${product.id}`, noContentSchema, { method: "DELETE" });
