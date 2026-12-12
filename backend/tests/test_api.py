@@ -139,6 +139,23 @@ def test_product_images_upload_and_are_visible_only_to_the_owner(
     assert client.get(f"/api/products/{product['id']}/image").status_code == 404
 
 
+def test_cors_allows_amplify_origin_with_credentials(client: TestClient) -> None:
+    origin = "https://brasa-erp.amplify.app"
+    preflight = client.options(
+        "/api/products",
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization",
+        },
+    )
+
+    assert preflight.status_code == 200
+    assert preflight.headers["access-control-allow-origin"] == origin
+    assert preflight.headers["access-control-allow-credentials"] == "true"
+    assert "GET" in preflight.headers["access-control-allow-methods"]
+
+
 def test_product_image_upload_rejects_invalid_and_oversized_files(
     client: TestClient,
 ) -> None:

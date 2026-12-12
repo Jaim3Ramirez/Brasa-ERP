@@ -12,19 +12,25 @@ app = FastAPI(
     version="1.0.0",
 )
 
-frontend_origins: Sequence[str] = tuple(
-    origin.strip()
-    for origin in os.getenv(
-        "FRONTEND_ORIGINS",
-        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173",
-    ).split(",")
-    if origin.strip()
-)
+frontend_origins: Sequence[str] = tuple(dict.fromkeys(
+    [
+        "https://brasa-erp.amplify.app",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:4173",
+        "http://127.0.0.1:4173",
+        *(
+            origin.strip()
+            for origin in os.getenv("FRONTEND_ORIGINS", "").split(",")
+            if origin.strip()
+        ),
+    ]
+))
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(frontend_origins),
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 app.include_router(api_router)
