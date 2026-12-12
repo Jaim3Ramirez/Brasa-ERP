@@ -5,7 +5,7 @@ applications:
       phases:
         preBuild:
           commands:
-            - nvm use 24 && node --version
+            - node --version
             - npm ci --no-audit --no-fund
         build:
           commands:

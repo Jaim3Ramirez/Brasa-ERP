@@ -27,9 +27,9 @@ npm run dev
 
 ## Deployment
 
-The recommended deployment uses Amplify for the frontend, Render for FastAPI,
-and Neon for PostgreSQL. See [docs/deployment-amplify.md](docs/deployment-amplify.md)
-for setup instructions and the Render Blueprint.
+The recommended deployment uses Amplify for the frontend, Railway for FastAPI,
+and Neon for PostgreSQL. See
+[docs/deployment-amplify.md](docs/deployment-amplify.md) for setup instructions.
 
 ## Backend
 

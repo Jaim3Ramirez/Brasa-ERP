@@ -76,8 +76,8 @@ la SPA. La recuperación de contraseña envía correo; configura `SMTP_HOST`,
 Para conectar el frontend antes de compilar, define `VITE_API_URL` con la URL
 pública de FastAPI; localmente puede ser `http://127.0.0.1:8000`. En producción,
 configura `DATABASE_URL`, `JWT_SECRET_KEY`, `FRONTEND_ORIGINS` y
-`FRONTEND_BASE_URL` en el proveedor del backend. La guía de despliegue con
-Amplify, Render y Neon está en
+`FRONTEND_BASE_URL` en Railway. La guía de despliegue con Amplify, Railway y
+Neon está en
 [`docs/deployment-amplify.md`](../docs/deployment-amplify.md).
 
 ## Flujos disponibles
